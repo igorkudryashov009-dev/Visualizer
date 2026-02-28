@@ -129,14 +129,17 @@ class PitchTracker:
                 if not spotify_uri:
                     continue
                 found = False
+                playlist_id = None
                 for pid in self._playlist_ids:
                     if _playlist_contains_track(pid, spotify_uri, client or {}):
                         found = True
+                        playlist_id = pid
                         break
                 if found:
+                    playlist_id = pid  # первый плейлист, где нашли
                     self._set_pitch_status(track_id, "accepted")
                     accepted += 1
-                    self._notify_accepted(track_id, spotify_uri)
+                    self._notify_accepted(track_id, spotify_uri, playlist_id=playlist_id)
                 elif release_date and release_date <= cutoff_reject:
                     self._set_pitch_status(track_id, "rejected")
                     rejected += 1
@@ -160,12 +163,15 @@ class PitchTracker:
         except Exception as e:
             logger.warning("set_pitch_status_failed", track_id=track_id, error=str(e))
 
-    def _notify_accepted(self, track_id: str, spotify_uri: str) -> None:
+    def _notify_accepted(self, track_id: str, spotify_uri: str, playlist_id: str | None = None) -> None:
         try:
             from ime.libs.shared.slack_notifier import SlackNotifier
+            detail = f"Track: `{track_id}` | URI: {spotify_uri}"
+            if playlist_id:
+                detail += f" | Editorial playlist ID: {playlist_id}"
             notifier = SlackNotifier()
             notifier.notify(
-                message=f"Track pitch *accepted* — in Editorial playlist. Track: `{track_id}` | URI: {spotify_uri}",
+                message=f"Spotify Editorial pitch *accepted* — track added to Editorial playlist. {detail}",
                 level="info",
                 track_id=track_id,
                 title="Spotify Editorial pitch accepted",

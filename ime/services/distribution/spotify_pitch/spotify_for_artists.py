@@ -102,20 +102,40 @@ class SpotifyForArtistsPitcher:
             logger.warning("screenshot_failed", step=step, error=str(e))
 
     async def login(self) -> bool:
+        """
+        Проверяет сохранённую сессию (cookies). Если на странице логина — выполняет
+        полный логин (SPOTIFY_ARTISTS_EMAIL / SPOTIFY_ARTISTS_PASSWORD из env), сохраняет cookies.
+        """
         if not HAS_PLAYWRIGHT:
             return False
+        email = os.environ.get("SPOTIFY_ARTISTS_EMAIL", "")
+        password = os.environ.get("SPOTIFY_ARTISTS_PASSWORD", "")
         async with async_playwright() as p:
             browser = await p.chromium.launch(headless=self._headless)
             context = await browser.new_context()
-            await context.add_cookies(self._load_cookies())
+            cookies = self._load_cookies()
+            if cookies:
+                await context.add_cookies(cookies)
             page = await context.new_page()
-            await page.goto(f"{BASE_URL}/c/overview", wait_until="domcontentloaded", timeout=15000)
+            await page.goto(f"{BASE_URL}/c/overview", wait_until="domcontentloaded", timeout=20000)
             await page.wait_for_timeout(2000)
-            if "login" in (await page.url()).lower():
-                logger.warning("spotify_artists_login_required")
-                await browser.close()
-                return False
-            self._save_cookies(await context.cookies())
+            url_lower = (await page.url()).lower()
+            needs_login = "login" in url_lower or await page.query_selector('input[type="password"]')
+            if needs_login:
+                if not email or not password:
+                    logger.warning("spotify_artists_credentials_missing")
+                    await browser.close()
+                    return False
+                await page.fill('input[type="email"], input[name="email"], input[placeholder*="email"]', email)
+                await page.fill('input[type="password"]', password)
+                await page.click('button[type="submit"], input[type="submit"], [data-testid="login-button"]')
+                await page.wait_for_load_state("networkidle", timeout=15000)
+                new_cookies = await context.cookies()
+                self._save_cookies(new_cookies)
+                logger.info("spotify_artists_logged_in", saved_session=True)
+            else:
+                self._save_cookies(await context.cookies())
+                logger.info("spotify_artists_session_reused")
             await browser.close()
         return True
 
@@ -123,7 +143,8 @@ class SpotifyForArtistsPitcher:
         if not HAS_PLAYWRIGHT:
             return False
         track_id = track.get("track_id", track.get("id", "unknown")) if isinstance(track, dict) else (track.track_id or "unknown")
-        if not await self.login():
+        logged_in = await self.login()
+        if not logged_in:
             return False
         async with async_playwright() as p:
             browser = await p.chromium.launch(headless=self._headless)

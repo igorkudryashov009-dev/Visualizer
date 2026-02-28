@@ -48,9 +48,9 @@ Track info:
 - BPM: {bpm}
 
 Rules:
-1. The pitch description MUST be exactly 160 characters or fewer. Count carefully.
+1. The pitch description MUST be exactly 160 characters or fewer. Count carefully. No more than 160.
 2. Use this formula: [Unique Sound] + [Emotional Hook] + [Target Audience] + [Perfect Moment].
-3. Example style: "Explosive alt-rock anthem with stadium-ready hooks perfect for workout playlists and late-night drives. Imagine Dragons meets Muse."
+3. Example: "Explosive alt-rock anthem with stadium-ready hooks perfect for workout playlists and late-night drives. Imagine Dragons meets Muse."
 
 Respond in JSON only, no markdown:
 {{
@@ -62,6 +62,7 @@ Respond in JSON only, no markdown:
   "cultural_moment": "<e.g. summer anthem, back to school, or null if not relevant>"
 }}
 Instruments must be from: guitar, bass, drums, piano, synth, strings, vocals, electronic, acoustic, brass, percussion, organ, samples.
+Mood tags from: energetic, chill, uplifting, dark, romantic, party, focus, workout, road trip, melancholic, euphoric, aggressive.
 """
 
 
