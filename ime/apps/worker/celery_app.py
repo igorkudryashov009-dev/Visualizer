@@ -78,6 +78,10 @@ app.conf.update(
             "soft_time_limit": SOFT_ANALYTICS,
             "time_limit": int(SOFT_ANALYTICS * 1.2),
         },
+        "ime.apps.worker.tasks.beat_tasks.check_model_retraining": {
+            "soft_time_limit": 3600,
+            "time_limit": 4320,
+        },
         "ime.apps.worker.tasks.distribution_tasks.auto_publish_track": {
             "soft_time_limit": SOFT_PROCESSING,
             "time_limit": int(SOFT_PROCESSING * 1.2),
