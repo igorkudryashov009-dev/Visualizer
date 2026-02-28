@@ -22,7 +22,11 @@ GRAPH_BASE = "https://graph.facebook.com/v18.0"
 
 
 class InstagramGraphAPIClient:
-    """Публикация Reel и Story через Instagram Graph API (двухэтапно: upload → publish)."""
+    """
+    Публикация Reel и Story через Instagram Graph API.
+    Двухэтапный процесс: 1) создание контейнера медиа (upload/URL), 2) media_publish.
+    Для локальных файлов нужен публичный URL (загрузить на S3/CDN и передать video_url/image_url).
+    """
 
     def __init__(self, access_token: str | None = None, ig_user_id: str | None = None) -> None:
         self._token = access_token or os.environ.get("INSTAGRAM_ACCESS_TOKEN", "")
@@ -48,8 +52,8 @@ class InstagramGraphAPIClient:
 
     def post_reel(self, video_path: str, caption: str, thumbnail_path: str | None = None) -> dict[str, Any] | None:
         """
-        Загружает Reel: сначала создаёт контейнер медиа (upload), затем публикует.
-        caption до 2200 символов.
+        Загружает Reel: шаг 1 — контейнер медиа (video_url должен быть публичным URL),
+        шаг 2 — media_publish. caption до 2200 символов. thumbnail_path опционально для обложки.
         """
         if not os.path.isfile(video_path):
             logger.warning("instagram_reel_no_file", path=video_path)
@@ -75,8 +79,8 @@ class InstagramGraphAPIClient:
 
     def post_story(self, image_path: str, link_sticker_url: str | None = None) -> dict[str, Any] | None:
         """
-        Публикует историю (image). Двухэтапно: загрузка медиа, затем publish.
-        link_sticker_url — опциональный стикер-ссылка.
+        Публикует историю: шаг 1 — контейнер (image_url — публичный URL изображения),
+        шаг 2 — media_publish. link_sticker_url — опциональный стикер-ссылка.
         """
         if not os.path.isfile(image_path):
             logger.warning("instagram_story_no_file", path=image_path)

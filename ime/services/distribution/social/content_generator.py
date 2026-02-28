@@ -78,7 +78,7 @@ def _truncate(content: str, platform: str) -> str:
 
 
 class SocialContentGenerator:
-    """Генерирует полный контент-план релиза от D-21 до D+30 через Claude."""
+        """Генерирует полный контент-план релиза от D-21 до D+30 через Claude (claude-sonnet-4-5)."""
 
     def __init__(self, model: str = "claude-sonnet-4-5-20250514", api_key: str | None = None) -> None:
         self._model = model

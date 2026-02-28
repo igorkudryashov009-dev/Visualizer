@@ -19,3 +19,20 @@ CREATE TABLE IF NOT EXISTS spotify_pitches (
 );
 CREATE INDEX IF NOT EXISTS ix_spotify_pitches_status ON spotify_pitches(status);
 CREATE INDEX IF NOT EXISTS ix_spotify_pitches_scheduled_at ON spotify_pitches(scheduled_at) WHERE status = 'scheduled';
+
+-- PROMPT-24: Социальные посты кампании (ContentCalendar, Celery Beat каждые 15 мин)
+CREATE TABLE IF NOT EXISTS social_posts_scheduled (
+    id               BIGSERIAL PRIMARY KEY,
+    track_id         TEXT NOT NULL,
+    platform         VARCHAR(32) NOT NULL,
+    scheduled_at     TIMESTAMPTZ NOT NULL,
+    content          TEXT,
+    media_path       TEXT,
+    status           VARCHAR(32) NOT NULL DEFAULT 'pending',
+    post_type        VARCHAR(32) DEFAULT 'post',
+    day_offset       INT DEFAULT 0,
+    external_post_id TEXT,
+    created_at       TIMESTAMPTZ DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS ix_social_posts_scheduled_pending ON social_posts_scheduled(scheduled_at) WHERE status = 'pending';
+CREATE INDEX IF NOT EXISTS ix_social_posts_scheduled_track ON social_posts_scheduled(track_id);

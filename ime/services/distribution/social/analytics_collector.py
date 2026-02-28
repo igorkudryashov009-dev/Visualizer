@@ -133,10 +133,21 @@ class SocialAnalyticsCollector:
             return {"track_id": track_id, "collected": 0, "saved": 0, "error": str(e)}
 
     def _save_to_clickhouse(self, track_id: str, metrics: dict[str, Any]) -> bool:
+        """Сохраняет метрики в ClickHouse (экранирование строк для безопасности)."""
         try:
             if not HAS_HTTPX:
                 return False
-            body = f"INSERT INTO social_post_metrics (track_id, platform, ts, likes, comments, shares, views, reach) VALUES ('{track_id}', '{metrics.get('platform', '')}', now(), {metrics.get('like_count', 0)}, {metrics.get('comments_count', 0)}, {metrics.get('share_count', 0)}, {metrics.get('play_count', 0)}, {metrics.get('reach', 0)})"
+            track_id_esc = track_id.replace("\\", "\\\\").replace("'", "\\'")
+            platform_esc = str(metrics.get("platform", "")).replace("\\", "\\\\").replace("'", "\\'")
+            likes = int(metrics.get("like_count", 0) or metrics.get("likes", 0))
+            comments = int(metrics.get("comments_count", 0) or metrics.get("comments", 0))
+            shares = int(metrics.get("share_count", 0) or metrics.get("shares", 0))
+            views = int(metrics.get("play_count", 0) or metrics.get("views", 0))
+            reach = int(metrics.get("reach", 0))
+            body = (
+                f"INSERT INTO social_post_metrics (track_id, platform, ts, likes, comments, shares, views, reach) "
+                f"VALUES ('{track_id_esc}', '{platform_esc}', now(), {likes}, {comments}, {shares}, {views}, {reach})"
+            )
             r = httpx.post(self._ch_url, content=body, timeout=5)
             return r.status_code == 200
         except Exception:

@@ -64,6 +64,13 @@ class TikTokAPIClient:
             logger.warning("tiktok_upload_error", error=str(e))
             return None
 
+    def create_waveform_video(self, audio_path: str, output_path: str, background_image_path: str | None = None) -> str:
+        """
+        Через ffmpeg создаёт видео 1080×1920 с анимированной визуализацией звуковой волны
+        поверх background image (artwork трека). Вертикальное для TikTok.
+        """
+        return create_waveform_video(audio_path, output_path, background_image_path)
+
 
 def create_waveform_video(audio_path: str, output_path: str, background_image_path: str | None = None) -> str:
     """
