@@ -332,3 +332,96 @@ def check_spotify_pitch_results() -> dict[str, Any]:
     from ime.services.distribution.spotify_pitch.pitch_tracker import PitchTracker
     tracker = PitchTracker()
     return tracker.check_pitch_results()
+
+
+# --- PROMPT-24: Social Media Automation ---
+
+@app.task(
+    name="ime.services.distribution.tasks.distribution_tasks.publish_scheduled_social_posts",
+    queue="processing",
+    soft_time_limit=300,
+    time_limit=360,
+)
+def publish_scheduled_social_posts() -> dict[str, Any]:
+    """Celery Beat каждые 15 мин: посты с scheduled_at <= now и status=pending публикуются через клиент, статус → published/failed."""
+    from datetime import datetime, timezone
+    from ime.services.distribution.social.instagram_client import InstagramGraphAPIClient
+    from ime.services.distribution.social.tiktok_client import TikTokAPIClient
+    try:
+        from ime.apps.worker.tasks.db_status import get_sync_engine
+        from sqlalchemy import text
+        engine = get_sync_engine()
+        if not engine:
+            return {"published": 0, "failed": 0}
+        now = datetime.now(timezone.utc)
+        with engine.connect() as conn:
+            rows = conn.execute(
+                text("""
+                SELECT id, track_id, platform, content, media_path, post_type
+                FROM social_posts_scheduled
+                WHERE status = 'pending' AND scheduled_at <= :now
+                """),
+                {"now": now},
+            ).fetchall()
+        published = 0
+        failed = 0
+        ig = InstagramGraphAPIClient()
+        tiktok = TikTokAPIClient()
+        for row in rows:
+            post_id, track_id, platform, content, media_path, post_type = row[0], row[1], row[2], row[3], row[4], row[5]
+            try:
+                if platform == "instagram":
+                    if post_type == "story" and media_path:
+                        res = ig.post_story(media_path)
+                    else:
+                        res = ig.post_reel(media_path or "", content, media_path)
+                elif platform == "tiktok":
+                    res = tiktok.upload_video(media_path or "", content)
+                else:
+                    res = None
+                status = "published" if res else "failed"
+            except Exception:
+                status = "failed"
+            try:
+                with engine.begin() as conn:
+                    conn.execute(
+                        text("UPDATE social_posts_scheduled SET status = :status WHERE id = :id"),
+                        {"status": status, "id": post_id},
+                    )
+            except Exception:
+                pass
+            if status == "published":
+                published += 1
+            else:
+                failed += 1
+        return {"published": published, "failed": failed, "total": len(rows)}
+    except Exception as e:
+        logger.exception("publish_scheduled_social_posts_failed", error=str(e))
+        return {"published": 0, "failed": 0, "error": str(e)}
+
+
+@app.task(
+    name="ime.services.distribution.tasks.distribution_tasks.collect_social_analytics",
+    queue="analytics",
+    soft_time_limit=600,
+    time_limit=720,
+)
+def collect_social_analytics(track_id: str | None = None) -> dict[str, Any]:
+    """Раз в день: SocialAnalyticsCollector.collect_metrics(track_id). Если track_id не передан — собирает по всем трекам с кампаниями."""
+    from ime.services.distribution.social.analytics_collector import SocialAnalyticsCollector
+    from ime.apps.worker.tasks.db_status import get_sync_engine
+    from sqlalchemy import text
+    collector = SocialAnalyticsCollector()
+    if track_id:
+        return collector.collect_metrics(track_id)
+    engine = get_sync_engine()
+    if not engine:
+        return {"tracks": 0}
+    with engine.connect() as conn:
+        rows = conn.execute(text("SELECT DISTINCT track_id FROM social_posts_scheduled WHERE status = 'published'")).fetchall()
+    total = {"tracks": 0, "collected": 0}
+    for (tid,) in rows:
+        r = collector.collect_metrics(tid)
+        total["tracks"] += 1
+        total["collected"] += r.get("collected", 0)
+    return total

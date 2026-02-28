@@ -13,6 +13,8 @@ CLEANUP_OLD_TEMP_FILES = "ime.apps.worker.tasks.beat_tasks.cleanup_old_temp_file
 CHECK_MODEL_RETRAINING = "ime.apps.worker.tasks.beat_tasks.check_model_retraining"
 RUN_DAILY_SPOTIFY_PITCH_DUE = "ime.services.distribution.tasks.distribution_tasks.run_daily_spotify_pitch_due"
 CHECK_SPOTIFY_PITCH_RESULTS = "ime.services.distribution.tasks.distribution_tasks.check_spotify_pitch_results"
+PUBLISH_SCHEDULED_SOCIAL_POSTS = "ime.services.distribution.tasks.distribution_tasks.publish_scheduled_social_posts"
+COLLECT_SOCIAL_ANALYTICS = "ime.services.distribution.tasks.distribution_tasks.collect_social_analytics"
 
 beat_schedule = {
     "collect_daily_rotation": {
@@ -48,6 +50,16 @@ beat_schedule = {
     "check_spotify_pitch_results": {
         "task": CHECK_SPOTIFY_PITCH_RESULTS,
         "schedule": crontab(hour=11, minute=0, day_of_week=1),  # понедельник 11:00 UTC еженедельно
+        "options": {"queue": "analytics"},
+    },
+    "publish_scheduled_social_posts": {
+        "task": PUBLISH_SCHEDULED_SOCIAL_POSTS,
+        "schedule": 15 * 60.0,  # каждые 15 минут
+        "options": {"queue": "processing"},
+    },
+    "collect_social_analytics": {
+        "task": COLLECT_SOCIAL_ANALYTICS,
+        "schedule": crontab(hour=6, minute=0),  # 06:00 UTC ежедневно
         "options": {"queue": "analytics"},
     },
 }

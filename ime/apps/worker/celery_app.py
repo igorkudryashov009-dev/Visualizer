@@ -52,6 +52,7 @@ app.conf.update(
         "ime.apps.worker.tasks.pool_tasks.*": {"queue": "analytics"},
         "ime.apps.worker.tasks.distribution_tasks.*": {"queue": "processing"},
         "ime.services.distribution.tasks.distribution_tasks.*": {"queue": "processing"},
+        "ime.services.distribution.tasks.distribution_tasks.collect_social_analytics": {"queue": "analytics"},
         "ime.apps.worker.tasks.email_tasks.*": {"queue": "notifications"},
     },
     task_soft_time_limit=SOFT_PROCESSING,
@@ -94,6 +95,14 @@ app.conf.update(
             "time_limit": 360,
         },
         "ime.services.distribution.tasks.distribution_tasks.check_spotify_pitch_results": {
+            "soft_time_limit": 600,
+            "time_limit": 720,
+        },
+        "ime.services.distribution.tasks.distribution_tasks.publish_scheduled_social_posts": {
+            "soft_time_limit": 300,
+            "time_limit": 360,
+        },
+        "ime.services.distribution.tasks.distribution_tasks.collect_social_analytics": {
             "soft_time_limit": 600,
             "time_limit": 720,
         },
