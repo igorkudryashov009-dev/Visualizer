@@ -39,3 +39,13 @@ class ReleaseMetadata(BaseModel):
     lyrics: str | None = None
     ai_disclosure: str = ""
     isrc: str | None = None
+
+
+class PitchContent(BaseModel):
+    """Контент питча для Spotify Editorial (160 символов + метаданные)."""
+    description: str = Field(..., max_length=160, description="Питч ровно ≤160 символов")
+    primary_genre: str = ""
+    secondary_genres: list[str] = Field(default_factory=list, max_length=2)
+    mood_tags: list[str] = Field(default_factory=list, max_length=3)
+    instruments: list[str] = Field(default_factory=list)
+    cultural_moment: str | None = None

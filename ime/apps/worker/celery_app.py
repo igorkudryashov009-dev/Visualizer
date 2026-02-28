@@ -85,6 +85,18 @@ app.conf.update(
             "soft_time_limit": SOFT_PROCESSING,
             "time_limit": int(SOFT_PROCESSING * 1.2),
         },
+        "ime.services.distribution.tasks.distribution_tasks.submit_spotify_pitch": {
+            "soft_time_limit": 120,
+            "time_limit": 150,
+        },
+        "ime.services.distribution.tasks.distribution_tasks.run_daily_spotify_pitch_due": {
+            "soft_time_limit": 300,
+            "time_limit": 360,
+        },
+        "ime.services.distribution.tasks.distribution_tasks.check_spotify_pitch_results": {
+            "soft_time_limit": 600,
+            "time_limit": 720,
+        },
     },
 )
 from ime.apps.worker.beat.schedule import beat_schedule

@@ -194,3 +194,141 @@ def auto_publish_track(track_id: str) -> dict[str, Any]:
     except Exception as exc:
         logger.exception("auto_publish_track_failed", track_id=track_id, error=str(exc))
         return {"track_id": track_id, "published": False, "error": str(exc)}
+
+
+# --- PROMPT-23: Spotify Editorial Pitch ---
+
+@app.task(
+    name="ime.services.distribution.tasks.distribution_tasks.schedule_spotify_pitch_for_track",
+    queue="processing",
+    soft_time_limit=30,
+    time_limit=60,
+)
+def schedule_spotify_pitch_for_track(track_id: str) -> dict[str, Any]:
+    """По release_date решает: отправить сейчас, запланировать на release_date-7, или пропустить (too late)."""
+    from datetime import datetime, timezone
+    from ime.services.distribution.spotify_pitch.pitch_scheduler import PitchScheduler
+    try:
+        from ime.apps.worker.tasks.db_status import get_sync_engine
+        from sqlalchemy import text
+        row = _load_track_from_db(track_id)
+        if not row:
+            return {"track_id": track_id, "scheduled": False, "reason": "track_not_found"}
+        scheduler = PitchScheduler()
+        plan = scheduler.schedule_pitch(row)
+        if plan.get("too_late"):
+            return {"track_id": track_id, "scheduled": False, "reason": plan.get("reason", "too_late")}
+        if plan.get("submit_now"):
+            submit_spotify_pitch.delay(track_id)
+            return {"track_id": track_id, "scheduled": True, "submitted_now": True}
+        submit_at = plan.get("submit_at")
+        if submit_at:
+            engine = get_sync_engine()
+            if engine:
+                with engine.begin() as conn:
+                    conn.execute(
+                        text("""
+                        INSERT INTO spotify_pitches (track_id, status, scheduled_at, updated_at)
+                        VALUES (:track_id, 'scheduled', :scheduled_at, NOW())
+                        ON CONFLICT (track_id) DO UPDATE SET status = 'scheduled', scheduled_at = :scheduled_at, updated_at = NOW()
+                        """),
+                        {"track_id": track_id, "scheduled_at": submit_at},
+                    )
+            return {"track_id": track_id, "scheduled": True, "submit_at": submit_at.isoformat()}
+        return {"track_id": track_id, "scheduled": False, "reason": plan.get("reason", "unknown")}
+    except Exception as exc:
+        logger.exception("schedule_spotify_pitch_failed", track_id=track_id, error=str(exc))
+        return {"track_id": track_id, "scheduled": False, "error": str(exc)}
+
+
+@app.task(
+    name="ime.services.distribution.tasks.distribution_tasks.submit_spotify_pitch",
+    queue="processing",
+    soft_time_limit=120,
+    time_limit=150,
+)
+def submit_spotify_pitch(track_id: str) -> dict[str, Any]:
+    """Строит питч (Anthropic), валидирует, отправляет через SpotifyForArtistsPitcher. Обновляет spotify_pitches = pending."""
+    import asyncio
+    from ime.services.distribution.schemas import TrackMetadata, PitchContent
+    from ime.services.distribution.spotify_pitch.pitch_builder import SpotifyPitchBuilder
+    from ime.services.distribution.spotify_pitch.spotify_for_artists import SpotifyForArtistsPitcher
+    try:
+        row = _load_track_from_db(track_id)
+        if not row:
+            return {"track_id": track_id, "submitted": False, "reason": "track_not_found"}
+        track_meta = _track_to_metadata(row, None)
+        builder = SpotifyPitchBuilder()
+        pitch = builder.build_pitch(track_meta)
+        if not pitch:
+            return {"track_id": track_id, "submitted": False, "reason": "pitch_build_failed"}
+        errors = SpotifyPitchBuilder.validate_pitch(pitch)
+        if errors:
+            return {"track_id": track_id, "submitted": False, "reason": "validation_failed", "errors": errors}
+        pitcher = SpotifyForArtistsPitcher()
+        loop = asyncio.new_event_loop()
+        try:
+            ok = loop.run_until_complete(pitcher.submit_pitch(track_meta, pitch))
+        finally:
+            loop.close()
+        return {"track_id": track_id, "submitted": ok}
+    except Exception as exc:
+        logger.exception("submit_spotify_pitch_failed", track_id=track_id, error=str(exc))
+        return {"track_id": track_id, "submitted": False, "error": str(exc)}
+
+
+@app.task(
+    name="ime.services.distribution.tasks.distribution_tasks.run_daily_spotify_pitch_due",
+    queue="processing",
+    soft_time_limit=300,
+    time_limit=360,
+)
+def run_daily_spotify_pitch_due() -> dict[str, Any]:
+    """Celery Beat 10:00 UTC: находит питчи со status=scheduled и scheduled_at <= now(), запускает submit_spotify_pitch."""
+    from datetime import datetime, timezone
+    from ime.services.distribution.tasks.distribution_tasks import submit_spotify_pitch
+    try:
+        from ime.apps.worker.tasks.db_status import get_sync_engine
+        from sqlalchemy import text
+        engine = get_sync_engine()
+        if engine is None:
+            return {"scheduled": 0, "dispatched": 0}
+        now = datetime.now(timezone.utc)
+        with engine.connect() as conn:
+            rows = conn.execute(
+                text("""
+                SELECT track_id FROM spotify_pitches
+                WHERE status = 'scheduled' AND scheduled_at <= :now
+                """),
+                {"now": now},
+            ).fetchall()
+            if rows:
+                conn.execute(
+                    text("""
+                    UPDATE spotify_pitches SET status = 'submitting', updated_at = :now
+                    WHERE status = 'scheduled' AND scheduled_at <= :now
+                    """),
+                    {"now": now},
+                )
+                conn.commit()
+        dispatched = 0
+        for (track_id,) in rows:
+            submit_spotify_pitch.delay(track_id)
+            dispatched += 1
+        return {"scheduled": len(rows), "dispatched": dispatched}
+    except Exception as e:
+        logger.exception("run_daily_spotify_pitch_due_failed", error=str(e))
+        return {"scheduled": 0, "dispatched": 0, "error": str(e)}
+
+
+@app.task(
+    name="ime.services.distribution.tasks.distribution_tasks.check_spotify_pitch_results",
+    queue="analytics",
+    soft_time_limit=600,
+    time_limit=720,
+)
+def check_spotify_pitch_results() -> dict[str, Any]:
+    """Еженедельно: PitchTracker.check_pitch_results() — проверка Editorial плейлистов, accepted/rejected, Slack при accepted."""
+    from ime.services.distribution.spotify_pitch.pitch_tracker import PitchTracker
+    tracker = PitchTracker()
+    return tracker.check_pitch_results()
