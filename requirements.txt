@@ -19,3 +19,5 @@ httpx>=0.27.0
 tenacity>=8.0.0
 # PROMPT-26: Load testing
 locust>=2.20.0
+# PROMPT-30: A/B testing (Mann-Whitney U)
+scipy>=1.11.0

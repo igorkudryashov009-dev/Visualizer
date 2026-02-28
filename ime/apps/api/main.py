@@ -26,7 +26,7 @@ from .auth.deps import set_api_key_store
 from .auth.router import router as auth_router
 from .middleware.request_id import RequestIDMiddleware
 from .middleware.timing import TimingMiddleware
-from .routers import health, tracks, analytics, webhooks
+from .routers import health, tracks, analytics, webhooks, experiments
 from .security import (
     get_limiter,
     set_limiter_instance,
@@ -173,6 +173,7 @@ def create_app() -> FastAPI:
     app.include_router(tracks.router)
     app.include_router(analytics.router)
     app.include_router(webhooks.router)
+    app.include_router(experiments.router)
 
     # IME и Stream (из существующих модулей)
     try:
