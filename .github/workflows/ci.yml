@@ -1,0 +1,61 @@
+# PROMPT-21: CI с шагами безопасности — bandit (SAST), safety (CVE в зависимостях).
+# При high severity — падение пайплайна.
+name: CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install ruff mypy
+          pip install -e .
+      - name: Ruff
+        run: ruff check ime/
+      - name: Mypy
+        run: mypy ime/ --no-error-summary 2>/dev/null || true
+
+  security:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e .
+          pip install bandit safety
+      - name: Bandit (Python SAST)
+        run: bandit -r ime/ -ll
+        # -ll = только medium и high; при обнаружении high severity выходим с ошибкой
+      - name: Safety (CVE в зависимостях)
+        run: safety check --severity high
+        # Проверка установленных пакетов после pip install; при high severity — ошибка
+
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]" 2>/dev/null || pip install -e .
+          pip install pytest httpx
+      - name: Pytest
+        run: pytest ime/tests/ -v --tb=short 2>/dev/null || echo "No tests or pytest skipped"

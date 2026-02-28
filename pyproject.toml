@@ -1,0 +1,39 @@
+# UAIP Visualizer 2026 — IME (Infinite Music Engine) AAAC v1.5
+# Ruff + Mypy STRICT. Python 3.13. RIE → ACE → ISE linear value chain.
+
+[project]
+name = "uaip-visualizer-ime"
+version = "1.5.0"
+description = "Infinite Music Engine core: RS, VS, 87-dim Feature Vector, Genre Templates"
+requires-python = ">=3.13"
+dependencies = [
+    "fastapi>=0.115.0",
+    "uvicorn[standard]>=0.32.0",
+    "pydantic>=2.0.0",
+    "structlog>=24.0.0",
+    "slowapi>=0.1.9",
+    "redis>=5.0.0",
+    "bcrypt>=4.0.0",
+]
+
+[tool.ruff]
+target-version = "py313"
+line-length = 100
+src = ["ime", "api_server.py"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "N", "W", "UP", "B", "C4", "SIM"]
+ignore = ["E501"]
+
+[tool.mypy]
+python_version = "3.13"
+strict = true
+warn_return_any = true
+warn_unused_configs = true
+disallow_untyped_defs = true
+disallow_incomplete_defs = true
+check_untyped_defs = true
+
+[[tool.mypy.overrides]]
+module = ["ime.*"]
+disallow_untyped_defs = true
