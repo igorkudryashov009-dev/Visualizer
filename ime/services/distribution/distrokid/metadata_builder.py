@@ -45,6 +45,7 @@ class ReleaseMetadataBuilder:
         """Создаёт ReleaseMetadata из TrackMetadata."""
         release_date = cls._release_date(track)
         genre = cls._genre(track.genre_key)
+        ai_disclosure = (track.ai_disclosure or "").strip() or "AI-assisted composition and production (IME pipeline)."
         return ReleaseMetadata(
             title=track.title or track.track_id,
             artist=track.artist,
@@ -55,7 +56,7 @@ class ReleaseMetadataBuilder:
             mp3_path=track.mp3_path,
             artwork_path=track.artwork_path,
             lyrics=track.lyrics,
-            ai_disclosure=track.ai_disclosure,
+            ai_disclosure=ai_disclosure,
             isrc=track.isrc,
         )
 

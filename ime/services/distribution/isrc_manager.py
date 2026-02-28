@@ -2,8 +2,7 @@
 PROMPT-22: ISRCManager — генерация ISRC в формате {country}{registrant}{year}{designation}.
 Пример: USIME26XXXXX. Счётчик в PostgreSQL, атомарный issue_isrc(track_id).
 
-Таблица: CREATE TABLE isrc_counter (id TEXT PRIMARY KEY DEFAULT 'default',
-         next_designation BIGINT NOT NULL DEFAULT 1, updated_at TIMESTAMPTZ DEFAULT NOW());
+Таблица: см. ime/scripts/init_distribution_schema.sql
 """
 from __future__ import annotations
 

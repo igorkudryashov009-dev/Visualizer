@@ -40,12 +40,8 @@ def _minio_upload_screenshot(data: bytes, key: str) -> None:
         use_ssl = os.environ.get("MINIO_USE_SSL", "0") == "1"
         from urllib.parse import urlparse
         from minio import Minio
-        client = Minio(
-            endpoint.replace("https://", "").replace("http://", "").split("/")[0],
-            access_key=access,
-            secret_key=secret,
-            secure=use_ssl,
-        )
+        host = endpoint.replace("https://", "").replace("http://", "").split("/")[0]
+        client = Minio(host, access_key=access, secret_key=secret, secure=use_ssl)
         import io
         client.put_object(bucket, key, io.BytesIO(data), len(data), content_type="image/png")
         logger.info("screenshot_uploaded", key=key, bucket=bucket)
@@ -106,8 +102,8 @@ class DistroKidUploader:
 
     async def login(self) -> bool:
         """
-        Проверяет сохранённую сессию; если есть — пробует использовать.
-        Если нет или устарела — полный логин (email/password из env), сохраняет cookies.
+        Проверяет сохранённую сессию; если есть — пробует использовать (goto home).
+        Если нет или устарела (редирект на логин) — полный логин (email/password из env), сохраняет cookies.
         """
         if not HAS_PLAYWRIGHT:
             logger.warning("playwright_not_installed")
@@ -118,6 +114,7 @@ class DistroKidUploader:
             logger.warning("distrokid_credentials_missing")
             return False
 
+        await self._ensure_session_dir()
         async with async_playwright() as p:
             self._browser = await p.chromium.launch(headless=self._headless)
             self._context = await self._browser.new_context()
@@ -125,15 +122,20 @@ class DistroKidUploader:
             if cookies:
                 await self._context.add_cookies(cookies)
             self._page = await self._context.new_page()
-            await self._page.goto(f"{BASE_URL}/home", wait_until="domcontentloaded", timeout=15000)
+            await self._page.goto(f"{BASE_URL}/home", wait_until="domcontentloaded", timeout=20000)
             await self._page.wait_for_timeout(2000)
-            if "login" in (await self._page.url()).lower() or await self._page.query_selector('input[type="password"]'):
+            url_lower = (await self._page.url()).lower()
+            needs_login = "login" in url_lower or await self._page.query_selector('input[type="password"]')
+            if needs_login:
                 await self._page.fill('input[type="email"], input[name="email"]', email)
                 await self._page.fill('input[type="password"]', password)
                 await self._page.click('button[type="submit"], input[type="submit"], [data-testid="login"]')
                 await self._page.wait_for_load_state("networkidle", timeout=15000)
-            new_cookies = await self._context.cookies()
-            self._save_cookies(new_cookies)
+                new_cookies = await self._context.cookies()
+                self._save_cookies(new_cookies)
+                logger.info("distrokid_logged_in", saved_session=True)
+            else:
+                logger.info("distrokid_session_reused")
             await self._browser.close()
         return True
 
@@ -211,14 +213,14 @@ class DistroKidUploader:
                 await self._page.wait_for_load_state("networkidle", timeout=60000)
                 await self._screenshot("06_confirm", track_id)
 
-                # Извлечение ISRC из подтверждения
-                isrc_el = await self._page.query_selector('[data-isrc], .isrc, text:has("ISRC")')
+                # Извлечение ISRC из подтверждения DistroKid
+                isrc_el = await self._page.query_selector('[data-isrc], .isrc, [class*="isrc"]')
                 isrc = None
                 if isrc_el:
                     isrc = await isrc_el.text_content()
                     if isrc:
-                        isrc = isrc.strip().split()[-1] if " " in isrc else isrc
-                if not isrc and metadata.isrc:
+                        isrc = isrc.strip().split()[-1] if " " in isrc else isrc.strip()
+                if not isrc:
                     isrc = metadata.isrc
                 return isrc
             finally:
