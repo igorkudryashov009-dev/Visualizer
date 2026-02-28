@@ -1,0 +1,63 @@
+# IME Documentation — MkDocs Material
+# Run locally: mkdocs serve (or docker-compose -f infra/docker/docker-compose.docs.yml up)
+# Port 8001 in docker (8000 in docker container mapped to 8001)
+
+site_name: IME — Infinite Music Engine
+site_description: AI-powered composition, Quality Gates & streaming
+site_url: https://example.com/ime-docs
+repo_url: https://github.com/example/ime
+edit_uri: edit/main/docs/
+
+theme:
+  name: material
+  language: ru
+  palette:
+    - scheme: default
+      primary: indigo
+      accent: indigo
+      toggle:
+        icon: material/brightness-7
+        name: Switch to dark mode
+    - scheme: slate
+      primary: indigo
+      accent: indigo
+      toggle:
+        icon: material/brightness-4
+        name: Switch to light mode
+  features:
+    - navigation.tabs
+    - navigation.sections
+    - search.suggest
+    - search.highlight
+    - content.tabs.link
+
+plugins:
+  - search
+  - git-revision-date-localized:
+      enable_creation_date: true
+
+nav:
+  - Home: index.md
+  - Architecture:
+    - architecture.md
+  - API:
+    - api-reference.md
+  - Development:
+    - development.md
+  - Deployment:
+    - deployment.md
+  - Runbooks:
+    - runbooks/high-rotation-alert.md
+    - runbooks/pool-critically-low.md
+    - runbooks/model-degradation.md
+    - runbooks/copyright-claim.md
+    - runbooks/api-key-compromised.md
+
+markdown_extensions:
+  - pymdownx.superfences
+  - pymdownx.highlight:
+      anchor_linenums: true
+  - admonition
+  - tables
+  - pymdownx.tabbed:
+      alternate_style: true

@@ -1,0 +1,16 @@
+# MkDocs server for local documentation preview.
+# Run from repo root: docker-compose -f infra/docker/docker-compose.docs.yml up
+# Docs: http://localhost:8001
+
+services:
+  mkdocs:
+    image: squidfunk/mkdocs-material:latest
+    container_name: ime-mkdocs
+    ports:
+      - "8001:8000"
+    volumes:
+      - ../..:/docs
+    working_dir: /docs
+    command: serve --dev-addr=0.0.0.0:8000
+    profiles:
+      - docs
