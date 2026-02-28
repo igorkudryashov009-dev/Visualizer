@@ -13,6 +13,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 
 from .config import get_settings
+from .db import AsyncPgPoolWrapper, HAS_ASYNCPG
 from .dependencies import (
     set_db_pool,
     set_redis,
@@ -53,14 +54,18 @@ async def lifespan(app: FastAPI):
     clap_model = None
     rotation_model = None
 
-    # PostgreSQL
-    try:
-        # asyncpg pool или SQLAlchemy async — заглушка
-        # from asyncpg import create_pool
-        # db_pool = await create_pool(settings.database_url, min_size=1, max_size=10)
-        pass
-    except Exception as e:
-        logger.warning("database_startup_skipped", error=str(e))
+    # PostgreSQL (asyncpg pool для api_keys и audit_logs)
+    db_pool = None
+    if HAS_ASYNCPG:
+        try:
+            import asyncpg
+            dsn = settings.database_url.replace("postgresql+asyncpg://", "postgresql://", 1)
+            raw_pool = await asyncpg.create_pool(dsn, min_size=1, max_size=10, command_timeout=60)
+            db_pool = AsyncPgPoolWrapper(raw_pool)
+        except Exception as e:
+            logger.warning("database_startup_skipped", error=str(e))
+    else:
+        logger.warning("database_startup_skipped", message="asyncpg not installed")
 
     # Redis
     try:
@@ -107,7 +112,7 @@ async def lifespan(app: FastAPI):
     yield
 
     # Shutdown
-    if db_pool:
+    if db_pool is not None:
         try:
             await db_pool.close()
         except Exception as e:
@@ -136,7 +141,7 @@ def create_app() -> FastAPI:
     # Middleware — порядок: последний добавленный выполняется первым (внешний слой).
     # RequestID -> Timing -> CORS -> GZip -> InputValidator -> AuditLog -> SecurityHeaders -> SlowAPI -> routes
     app.add_middleware(InputValidatorMiddleware)
-    app.add_middleware(AuditLogMiddleware, db_pool=None)
+    app.add_middleware(AuditLogMiddleware, db_pool=None)  # задаётся в lifespan через app.state.db_pool
     app.add_middleware(SecurityHeadersMiddleware)
     limiter = get_limiter()
     if limiter:

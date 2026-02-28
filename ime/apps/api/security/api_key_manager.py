@@ -78,8 +78,6 @@ class APIKeyManager:
         expires_at = datetime.now(timezone.utc) + timedelta(days=365)
 
         if self._db:
-            # INSERT INTO api_keys (id, name, key_prefix, key_hash, scopes, is_active, expires_at)
-            # В реальности — asyncpg или SQLAlchemy
             try:
                 await self._db.execute(
                     """
@@ -94,9 +92,8 @@ class APIKeyManager:
                     expires_at,
                     datetime.now(timezone.utc),
                 )
-            except AttributeError:
-                # sync pool или другой API — заглушка
-                pass
+            except Exception as e:
+                logger.warning("api_key_insert_failed", error=str(e))
 
         logger.info("api_key_created", key_id=key_id, name=name, production=production)
         return plain, key_id

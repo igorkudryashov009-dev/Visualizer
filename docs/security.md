@@ -35,6 +35,9 @@
 
 ## Схемы БД (PostgreSQL)
 
+Скрипт для применения: `ime/scripts/init_security_schema.sql`  
+Выполнить: `psql $DATABASE_URL -f ime/scripts/init_security_schema.sql`
+
 ### api_keys
 
 ```sql
