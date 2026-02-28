@@ -1,0 +1,21 @@
+reportlab>=4.0.0
+Flask>=3.0.0
+pandas>=2.0.0
+yfinance>=0.2.0
+# IME & API stack (AAAC v1.5)
+fastapi>=0.115.0
+uvicorn[standard]>=0.32.0
+pydantic>=2.0.0
+structlog>=24.0.0
+# PROMPT-16: API auth, rate limit, metrics
+bcrypt>=4.0.0
+slowapi>=0.1.9
+prometheus-client>=0.19.0
+# PROMPT-17: Celery workers
+celery[redis]>=5.3.0
+flower>=2.0.0
+# PROMPT-18: Webhooks and notifications
+httpx>=0.27.0
+tenacity>=8.0.0
+# PROMPT-26: Load testing
+locust>=2.20.0
