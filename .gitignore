@@ -3,6 +3,7 @@
 .env.*
 !.env.example
 *.env
+.k8s-context
 
 # Python
 __pycache__/
